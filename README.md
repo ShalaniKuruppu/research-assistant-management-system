@@ -54,7 +54,7 @@ Passwords are stored as hashes. The database rejects a short plaintext value in 
 |---|---|
 | Frontend | React 19, React Router, Vite |
 | Backend | Spring Boot 3.4, Java 17, Maven |
-| Database | PostgreSQL 16 in Docker, or PostgreSQL 14 or newer if you install it yourself |
+| Database | PostgreSQL hosted by Neon |
 | Auth | JWT bearer tokens. Passwords are bcrypt hashes. A token lasts 12 hours unless `JWT_EXPIRATION_MINUTES` says otherwise. |
 | Uploads | Profile pictures and reimbursement receipts under `uploads/` (override with `RAMS_UPLOAD_DIR`) |
 | API style | REST, JSON |
@@ -64,10 +64,9 @@ PostgreSQL holds the durable data and the hard rules: one role per person, one a
 
 ## Run locally
 
-Start the three tiers in this order. Docker, Java 17, Maven, and Node.js are required.
+Configure the backend database environment variables described below, then start the API and frontend. Java 17, Maven, and Node.js are required.
 
 ```bash
-docker compose up -d
 cd backend
 mvn spring-boot:run
 ```
@@ -80,9 +79,24 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The dev server forwards `/api` to `http://localhost:8080`. The API defaults are database `research_assistant_management`, user `rams`, and password `rams` on `localhost:5433`. Host port 5433 is used so this database does not collide with a PostgreSQL server already listening on 5432.
+Open `http://localhost:5173`. The dev server forwards `/api` to `http://localhost:8080`.
 
-Set `JWT_SECRET` to a private value of at least 32 bytes before using this anywhere other than a local machine. `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` override the database connection.
+Set the database connection variables and `JWT_SECRET` in the backend environment before starting the API. Database credentials are required; the application does not fall back to a local database.
+
+### Use a managed database when hosting
+
+Use the same Neon PostgreSQL database for both the hosted API and your locally running API. Set these variables in both the hosting provider's backend environment and your local backend environment:
+
+```text
+SPRING_DATASOURCE_URL=jdbc:postgresql://<database-host>:5432/<database-name>?sslmode=require
+SPRING_DATASOURCE_USERNAME=<database-user>
+SPRING_DATASOURCE_PASSWORD=<database-password>
+JWT_SECRET=<private-random-value-at-least-32-bytes>
+```
+
+Use the connection URL, username, and password from Neon, including the SSL parameters Neon requires. Since both APIs share one database, changes made while testing locally affect the hosted site's data too. Store credentials in environment variables or your hosting provider's secret settings, never in source files.
+
+The API does not create or update tables (`ddl-auto` is `none`). For a new database, apply `db/schema.sql` once before starting the API. If you deploy a later schema change to an existing database, apply the corresponding migration from `db/migrations/` in order.
 
 ## Project extras
 
@@ -195,26 +209,16 @@ The response also counts submitted reports, drafts, and reports whose latest fee
 db/schema.sql          PostgreSQL schema
 db/migrations/         Incremental SQL for existing databases
 docs/ER Diagram.png    Entity relationship diagram
-docker-compose.yml     Local PostgreSQL for the API
 backend/               Spring Boot REST API
 frontend/              React workspace
 ```
 
 ## Database setup
 
-Start PostgreSQL with Docker. The compose file creates the database and applies `db/schema.sql` on the first start:
+For a new Neon database, apply `db/schema.sql` once using the connection string from Neon:
 
 ```bash
-docker compose up -d
-```
-
-The API defaults are database `research_assistant_management`, user `rams`, and password `rams` on `localhost:5433`. Host port 5433 is used so this database does not collide with a PostgreSQL server already listening on 5432.
-
-To apply the schema yourself instead:
-
-```bash
-createdb research_assistant_management
-psql -d research_assistant_management -f db/schema.sql
+psql "<Neon connection string>" -f db/schema.sql
 ```
 
 Apply `db/schema.sql` once, to an empty database. Running it again on a database that already has these tables will fail. The API does not create or alter tables.
@@ -222,14 +226,14 @@ Apply `db/schema.sql` once, to an empty database. Running it again on a database
 For an existing database that was created from an older schema, apply the migrations in order:
 
 ```bash
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/003_project_paper_link.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/004_research_plan.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/005_research_plan_history.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/006_user_profile_fields.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/007_reimbursements.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/008_development_projects.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/009_development_projects_standalone.sql
-psql -h localhost -p 5433 -U rams -d research_assistant_management -f db/migrations/010_project_created_by.sql
+psql "<Neon connection string>" -f db/migrations/003_project_paper_link.sql
+psql "<Neon connection string>" -f db/migrations/004_research_plan.sql
+psql "<Neon connection string>" -f db/migrations/005_research_plan_history.sql
+psql "<Neon connection string>" -f db/migrations/006_user_profile_fields.sql
+psql "<Neon connection string>" -f db/migrations/007_reimbursements.sql
+psql "<Neon connection string>" -f db/migrations/008_development_projects.sql
+psql "<Neon connection string>" -f db/migrations/009_development_projects_standalone.sql
+psql "<Neon connection string>" -f db/migrations/010_project_created_by.sql
 ```
 
 Fresh installs that use `db/schema.sql` already include these changes and do not need the migration files.
@@ -247,7 +251,7 @@ mvn spring-boot:run
 
 The API listens on `http://localhost:8080`.
 
-API tests use Testcontainers and need Docker:
+API tests use Testcontainers and need Docker, but the application database does not:
 
 ```bash
 cd backend
