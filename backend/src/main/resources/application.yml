@@ -9,11 +9,13 @@ spring:
   application:
     name: rams-api
 
+  
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    url: jdbc:postgresql://ep-autumn-hill-beqy9tqc-pooler.c-9.us-east-2.aws.neon.tech/myapp_db?sslmode=require
+    username: neondb_owner
+    password: npg_pETqu3t6AWZL
     driver-class-name: org.postgresql.Driver
+
 
   jpa:
     open-in-view: false
@@ -45,3 +47,4 @@ rams:
     allowed-origins:
       - http://localhost:5173
       - http://localhost:3000
+      - http://127.0.0.1:3000

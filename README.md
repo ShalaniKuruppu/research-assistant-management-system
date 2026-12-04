@@ -96,7 +96,7 @@ JWT_SECRET=<private-random-value-at-least-32-bytes>
 
 Use the connection URL, username, and password from Neon, including the SSL parameters Neon requires. Since both APIs share one database, changes made while testing locally affect the hosted site's data too. Store credentials in environment variables or your hosting provider's secret settings, never in source files.
 
-The API does not create or update tables (`ddl-auto` is `none`). For a new database, apply `db/schema.sql` once before starting the API. If you deploy a later schema change to an existing database, apply the corresponding migration from `db/migrations/` in order.
+Hibernate is configured with `ddl-auto: update`, so the API attempts to create or update mapped tables when it starts. This does not apply `db/schema.sql` or the SQL migration files. Apply `db/schema.sql` once to a new database, and apply the corresponding files from `db/migrations/` in order when upgrading an existing schema.
 
 ## Project extras
 
@@ -221,7 +221,7 @@ For a new Neon database, apply `db/schema.sql` once using the connection string 
 psql "<Neon connection string>" -f db/schema.sql
 ```
 
-Apply `db/schema.sql` once, to an empty database. Running it again on a database that already has these tables will fail. The API does not create or alter tables.
+Apply `db/schema.sql` once, to an empty database. Running it again on a database that already has these tables will fail. Hibernate's `ddl-auto: update` setting also attempts to update mapped tables at API startup; it does not replace applying this schema or the SQL migrations.
 
 For an existing database that was created from an older schema, apply the migrations in order:
 
