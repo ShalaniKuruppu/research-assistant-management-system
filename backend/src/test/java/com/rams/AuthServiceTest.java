@@ -46,29 +46,25 @@ class AuthServiceTest {
     }
 
     @Test
-    void rejectsSupervisorRegistrationForAnyOtherEmail() {
-        ApiException error = assertThrows(ApiException.class, () -> authService.register(
-                new RegisterRequest(
-                        "Unauthorized Supervisor",
-                        "other@example.com",
-                        "password123",
-                        UserRole.SUPERVISOR,
-                        "test-supervisor-setup-code-123456789"
-                )
+    void registersOtherEmailsAsResearchAssistants() {
+        AuthResponse response = authService.register(new RegisterRequest(
+                "Research Assistant",
+                "assistant@example.com",
+                "password123",
+                null
         ));
 
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
-        verify(users, never()).save(any(UserAccount.class));
+        assertEquals(UserRole.RESEARCH_ASSISTANT, response.user().role());
+        verify(users).save(any(UserAccount.class));
     }
 
     @Test
-    void rejectsSupervisorRegistrationWithoutTheConfiguredSetupCode() {
+    void rejectsSupervisorRegistrationWithoutAValidSetupCode() {
         ApiException error = assertThrows(ApiException.class, () -> authService.register(
                 new RegisterRequest(
                         "Chaman",
                         "chaman@apiit.lk",
                         "password123",
-                        UserRole.SUPERVISOR,
                         "incorrect-code"
                 )
         ));
@@ -83,7 +79,6 @@ class AuthServiceTest {
                 "Chaman",
                 "CHAMAN@APIIT.LK",
                 "chosen-password",
-                UserRole.SUPERVISOR,
                 "test-supervisor-setup-code-123456789"
         ));
 

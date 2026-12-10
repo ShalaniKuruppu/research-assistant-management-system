@@ -9,12 +9,12 @@ export default function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
   const [name, setName] = useState('')
-  const [email, setEmail] = useState(SUPERVISOR_EMAIL)
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [setupCode, setSetupCode] = useState('')
-  const [role, setRole] = useState('SUPERVISOR')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const isSupervisorRegistration = email.trim().toLowerCase() === SUPERVISOR_EMAIL
 
   async function onSubmit(event) {
     event.preventDefault()
@@ -29,8 +29,7 @@ export default function RegisterPage() {
         name: name.trim(),
         email: email.trim(),
         password,
-        role,
-        setupCode: role === 'SUPERVISOR' ? setupCode : undefined,
+        setupCode: isSupervisorRegistration ? setupCode : undefined,
       })
       navigate('/', { replace: true })
     } catch (caught) {
@@ -45,7 +44,7 @@ export default function RegisterPage() {
       <section className="gate-copy">
         <p className="eyebrow">Research Assistant Management</p>
         <h1>Create an account</h1>
-        <p>Choose a role now.</p>
+        <p>The approved supervisor email is assigned the supervisor role automatically.</p>
       </section>
       <form className="card" onSubmit={onSubmit}>
         <h2>Register</h2>
@@ -67,11 +66,10 @@ export default function RegisterPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             autoComplete="email"
-            readOnly={role === 'SUPERVISOR'}
             required
           />
         </label>
-        {role === 'SUPERVISOR' ? (
+        {isSupervisorRegistration ? (
           <label>
             One-time setup code
             <input
@@ -94,32 +92,6 @@ export default function RegisterPage() {
             required
           />
         </label>
-        <fieldset>
-          <legend>Role</legend>
-          <label className="choice">
-            <input
-              type="radio"
-              name="role"
-              value="SUPERVISOR"
-              checked={role === 'SUPERVISOR'}
-              onChange={() => {
-                setRole('SUPERVISOR')
-                setEmail(SUPERVISOR_EMAIL)
-              }}
-            />
-            Supervisor
-          </label>
-          <label className="choice">
-            <input
-              type="radio"
-              name="role"
-              value="RESEARCH_ASSISTANT"
-              checked={role === 'RESEARCH_ASSISTANT'}
-              onChange={() => setRole('RESEARCH_ASSISTANT')}
-            />
-            Research assistant
-          </label>
-        </fieldset>
         <button className="primary" type="submit" disabled={pending}>
           {pending ? 'Creating account…' : 'Create account'}
         </button>

@@ -81,23 +81,30 @@ class RamsApiTest {
                         .content("""
                                 {"name":"Unauthorized Supervisor","email":"other@example.com","password":"password123","role":"SUPERVISOR","setupCode":"test-supervisor-setup-code-123456789"}
                                 """))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.role").value("RESEARCH_ASSISTANT"));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"SUPERVISOR"}
+                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"RESEARCH_ASSISTANT"}
                                 """))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"SUPERVISOR","setupCode":"wrong-code"}
+                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"RESEARCH_ASSISTANT","setupCode":"wrong-code"}
                                 """))
                 .andExpect(status().isForbidden());
 
-        register("Chaman", "chaman@apiit.lk", "SUPERVISOR");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"RESEARCH_ASSISTANT","setupCode":"test-supervisor-setup-code-123456789"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.role").value("SUPERVISOR"));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -535,8 +542,8 @@ class RamsApiTest {
         return mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
-                                """.formatted(name, registrationEmail, role, setupCode)))
+                                {"name":"%s","email":"%s","password":"password123"%s}
+                                """.formatted(name, registrationEmail, setupCode)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andReturn();

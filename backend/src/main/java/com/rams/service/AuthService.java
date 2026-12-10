@@ -53,11 +53,15 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        String normalizedEmail = normalizeEmail(request.email());
+        UserRole role = SupervisorIdentity.matches(normalizedEmail)
+                ? UserRole.SUPERVISOR
+                : UserRole.RESEARCH_ASSISTANT;
         UserAccount user = createAccount(
                 request.name(),
-                request.email(),
+                normalizedEmail,
                 request.password(),
-                request.role(),
+                role,
                 null,
                 request.setupCode()
         );

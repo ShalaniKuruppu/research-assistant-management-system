@@ -126,7 +126,7 @@ only the owning assistant can create or update them.
 | Path | Who | What |
 |---|---|---|
 | `/sign-in` | Guest | Sign in with email and password. |
-| `/register` | Guest | Create a research assistant account, or initialize the designated supervisor with the one-time setup code. Password is 8 to 72 characters. |
+| `/register` | Guest | Create an account. The approved supervisor email is assigned the supervisor role automatically and requires the one-time setup code; all other signups are research assistants. Password is 8 to 72 characters. |
 | `/` | Signed in | Dashboard. |
 | `/projects` | Signed in | Projects the caller can see. |
 | `/projects/new` | Research assistant | Create a project under a chosen supervisor. |
@@ -264,7 +264,7 @@ mvn test
 
 | Method | Path | Who |
 |---|---|---|
-| POST | `/api/auth/register` | Public. Research assistant signup accepts `name`, `email`, `password` (8 to 72 characters), and `role=RESEARCH_ASSISTANT`. Supervisor signup is restricted to `chaman@apiit.lk` and also requires `setupCode`; configure it using `SUPERVISOR_SETUP_CODE`. Role cannot be changed later. |
+| POST | `/api/auth/register` | Public. Body: `name`, `email`, `password` (8 to 72 characters), and optional `setupCode`. The server assigns the supervisor role only to `chaman@apiit.lk`, which requires the configured setup code; all other email addresses are registered as research assistants. |
 | POST | `/api/auth/login` | Public. Body: `email`, `password`. |
 | GET | `/api/health` | Public. |
 | GET | `/api/me` | Signed in. |
