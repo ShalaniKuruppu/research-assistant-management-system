@@ -14,7 +14,8 @@ public final class AuthDtos {
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 254) String email,
             @NotBlank @Size(min = 8, max = 72) String password,
-            @NotNull UserRole role
+            @NotNull UserRole role,
+            @Size(max = 256) String setupCode
     ) {
     }
 

@@ -2,6 +2,7 @@ package com.rams.security;
 
 import com.rams.config.JwtProperties;
 import com.rams.domain.UserAccount;
+import com.rams.domain.UserRole;
 import com.rams.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -58,6 +59,9 @@ public class JwtService {
                 .getPayload();
         Long id = Long.valueOf(claims.getSubject());
         UserAccount user = users.findById(id).orElseThrow(() -> new JwtException("Unknown user"));
+        if (user.getRole() == UserRole.SUPERVISOR && !SupervisorIdentity.matches(user.getEmail())) {
+            throw new JwtException("Supervisor account is not authorized");
+        }
         return new UserPrincipal(user.getId(), user.getEmail(), user.getRole(), user.isActive());
     }
 }

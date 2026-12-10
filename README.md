@@ -83,6 +83,10 @@ Open `http://localhost:5173`. The dev server forwards `/api` to `http://localhos
 
 Set the database connection variables and `JWT_SECRET` in the backend environment before starting the API. Database credentials are required; the application does not fall back to a local database.
 
+Supervisor registration is limited to `chaman@apiit.lk`. Before the supervisor registers, set `SUPERVISOR_SETUP_CODE` in the backend environment to a strong, randomly generated code of at least 32 characters and share it with the supervisor through a private channel. The supervisor enters that code and chooses their own password on `/register`. After the account is created, remove the setup code from the environment and restart the API. The approved email cannot be registered as a research assistant or changed in the profile.
+
+Existing supervisor accounts using other email addresses will no longer be able to sign in or use existing tokens. Reconcile any projects owned by those accounts before deploying this restriction, so the approved supervisor can access the required project history.
+
 ### Use a managed database when hosting
 
 Use the same Neon PostgreSQL database for both the hosted API and your locally running API. Set these variables in both the hosting provider's backend environment and your local backend environment:
@@ -122,7 +126,7 @@ only the owning assistant can create or update them.
 | Path | Who | What |
 |---|---|---|
 | `/sign-in` | Guest | Sign in with email and password. |
-| `/register` | Guest | Create an account. The role is chosen here and stays fixed. Password is 8 to 72 characters. |
+| `/register` | Guest | Create a research assistant account, or initialize the designated supervisor with the one-time setup code. Password is 8 to 72 characters. |
 | `/` | Signed in | Dashboard. |
 | `/projects` | Signed in | Projects the caller can see. |
 | `/projects/new` | Research assistant | Create a project under a chosen supervisor. |
@@ -260,7 +264,7 @@ mvn test
 
 | Method | Path | Who |
 |---|---|---|
-| POST | `/api/auth/register` | Public. Body: `name`, `email`, `password` (8 to 72 characters), `role` (`SUPERVISOR` or `RESEARCH_ASSISTANT`). Role cannot be changed later. |
+| POST | `/api/auth/register` | Public. Research assistant signup accepts `name`, `email`, `password` (8 to 72 characters), and `role=RESEARCH_ASSISTANT`. Supervisor signup is restricted to `chaman@apiit.lk` and also requires `setupCode`; configure it using `SUPERVISOR_SETUP_CODE`. Role cannot be changed later. |
 | POST | `/api/auth/login` | Public. Body: `email`, `password`. |
 | GET | `/api/health` | Public. |
 | GET | `/api/me` | Signed in. |

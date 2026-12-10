@@ -36,6 +36,9 @@ spring:
       max-request-size: 12MB
 
 rams:
+  supervisor:
+    setup-code: ${SUPERVISOR_SETUP_CODE:K9v#R2m!X7p@L4q$T8z&N3w*B6c^H1y%P5}
+
   jwt:
     secret: ${JWT_SECRET:local-dev-only-change-this-secret-to-32-bytes-or-more}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:720}

@@ -2,10 +2,12 @@ package com.rams;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,6 +46,14 @@ class RamsApiTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void clearDatabase() {
+        jdbcTemplate.execute("TRUNCATE TABLE users CASCADE");
+    }
+
     @Test
     void loginPreflightAllowsDeployedFrontendOrigin() throws Exception {
         String origin = "https://research-assistant-management-system-1.onrender.com";
@@ -61,6 +71,40 @@ class RamsApiTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("rams.jwt.secret", () -> "test-secret-key-must-be-at-least-32-bytes");
+        registry.add("rams.supervisor.setup-code", () -> "test-supervisor-setup-code-123456789");
+    }
+
+    @Test
+    void supervisorRegistrationRequiresApprovedEmailAndSetupCode() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Unauthorized Supervisor","email":"other@example.com","password":"password123","role":"SUPERVISOR","setupCode":"test-supervisor-setup-code-123456789"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"SUPERVISOR"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"SUPERVISOR","setupCode":"wrong-code"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        register("Chaman", "chaman@apiit.lk", "SUPERVISOR");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"SUPERVISOR","setupCode":"test-supervisor-setup-code-123456789"}
+                                """))
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -85,9 +129,9 @@ class RamsApiTest {
         ));
         String peerAssistantToken = login("helen@example.com");
         String outsiderToken = tokenOf(register(
-                "Other Supervisor",
+                "Other Assistant",
                 "other@example.com",
-                "SUPERVISOR"
+                "RESEARCH_ASSISTANT"
         ));
 
         mockMvc.perform(get("/api/health"))
@@ -485,11 +529,14 @@ class RamsApiTest {
     }
 
     private MvcResult register(String name, String email, String role) throws Exception {
+        boolean supervisor = "SUPERVISOR".equals(role);
+        String registrationEmail = supervisor ? "chaman@apiit.lk" : email;
+        String setupCode = supervisor ? ",\"setupCode\":\"test-supervisor-setup-code-123456789\"" : "";
         return mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"%s","email":"%s","password":"password123","role":"%s"}
-                                """.formatted(name, email, role)))
+                                {"name":"%s","email":"%s","password":"password123","role":"%s"%s}
+                                """.formatted(name, registrationEmail, role, setupCode)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andReturn();
