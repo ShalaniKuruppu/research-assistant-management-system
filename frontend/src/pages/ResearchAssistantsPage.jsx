@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ApiError, api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { label } from '../format.js'
+import PasswordInput from '../PasswordInput.jsx'
 import Shell from '../Shell.jsx'
 
 function ProfilePicture({ name, src }) {
@@ -300,17 +301,18 @@ export default function ResearchAssistantsPage() {
               required
             />
           </label>
-          <label>
+          <label htmlFor="assistant-password">
             Temporary password
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-              minLength={8}
-              required
-            />
           </label>
+          <PasswordInput
+            id="assistant-password"
+            visibilityLabel="temporary password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
           <label>
             Phone <span className="meta">(optional)</span>
             <input

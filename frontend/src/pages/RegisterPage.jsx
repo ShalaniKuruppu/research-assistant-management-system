@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api.js'
 import { useAuth } from '../auth.jsx'
+import PasswordInput from '../PasswordInput.jsx'
 
 const SUPERVISOR_EMAIL = 'chaman@apiit.lk'
 
@@ -84,28 +85,31 @@ export default function RegisterPage() {
               />
             </label>
             {isSupervisorRegistration ? (
-              <label>
-                One-time setup code
-                <input
-                  type="password"
+              <>
+                <label htmlFor="register-setup-code">
+                  One-time setup code
+                </label>
+                <PasswordInput
+                  id="register-setup-code"
+                  visibilityLabel="setup code"
                   value={setupCode}
                   onChange={(event) => setSetupCode(event.target.value)}
                   autoComplete="off"
                   required
                 />
-              </label>
+              </>
             ) : null}
-            <label>
+            <label htmlFor="register-password">
               Password
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="new-password"
-                minLength={8}
-                required
-              />
             </label>
+            <PasswordInput
+              id="register-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
             <button className="primary" type="submit" disabled={pending}>
               {pending ? 'Creating account…' : 'Create account'}
             </button>

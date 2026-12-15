@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api.js'
 import { useAuth } from '../auth.jsx'
+import PasswordInput from '../PasswordInput.jsx'
 
 export default function SignInPage() {
   const { signIn } = useAuth()
@@ -45,15 +46,15 @@ export default function SignInPage() {
             required
           />
         </label>
-        <label>
+        <label htmlFor="sign-in-password">
           Password
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
         </label>
+        <PasswordInput
+          id="sign-in-password"
+          name="password"
+          autoComplete="current-password"
+          required
+        />
         <button className="primary" type="submit" disabled={pending}>
           {pending ? 'Signing in…' : 'Sign in'}
         </button>

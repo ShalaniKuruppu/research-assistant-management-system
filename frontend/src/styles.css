@@ -152,6 +152,25 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
   outline-offset: 2px;
 }
 
+.password-input {
+  position: relative;
+  display: block;
+}
+
+.password-input input {
+  padding-right: 4.5rem;
+}
+
+.password-visibility {
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  transform: translateY(-50%);
+  border: 0;
+  padding: 0.25rem 0.4rem;
+  color: var(--accent);
+}
+
 .choice {
   display: flex;
   align-items: center;
