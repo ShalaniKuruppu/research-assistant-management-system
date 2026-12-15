@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -92,5 +93,20 @@ public class UserController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(assistants.createForSupervisor(currentUser.require(), request));
+    }
+
+    @GetMapping("/research-assistant-registrations")
+    public List<UserResponse> pendingResearchAssistantRegistrations() {
+        return authService.pendingResearchAssistantRegistrations(currentUser.require());
+    }
+
+    @PostMapping("/research-assistant-registrations/{registrationId}/approve")
+    public UserResponse approveResearchAssistantRegistration(@PathVariable Long registrationId) {
+        return authService.reviewResearchAssistantRegistration(currentUser.require(), registrationId, true);
+    }
+
+    @PostMapping("/research-assistant-registrations/{registrationId}/reject")
+    public UserResponse rejectResearchAssistantRegistration(@PathVariable Long registrationId) {
+        return authService.reviewResearchAssistantRegistration(currentUser.require(), registrationId, false);
     }
 }

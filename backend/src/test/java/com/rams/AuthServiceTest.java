@@ -1,6 +1,7 @@
 package com.rams;
 
 import com.rams.config.SupervisorSetupProperties;
+import com.rams.domain.RegistrationStatus;
 import com.rams.domain.UserAccount;
 import com.rams.domain.UserRole;
 import com.rams.repository.UserRepository;
@@ -18,7 +19,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -55,7 +59,10 @@ class AuthServiceTest {
         ));
 
         assertEquals(UserRole.RESEARCH_ASSISTANT, response.user().role());
+        assertFalse(response.user().active());
+        assertNull(response.token());
         verify(users).save(any(UserAccount.class));
+        verify(jwtService, never()).createToken(any(UserAccount.class));
     }
 
     @Test
@@ -71,6 +78,29 @@ class AuthServiceTest {
 
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         verify(users, never()).save(any(UserAccount.class));
+    }
+
+    @Test
+    void supervisorCanApprovePendingRegistrationAndRejectedRequestsStayInactive() {
+        UserAccount supervisor = new UserAccount();
+        supervisor.setRole(UserRole.SUPERVISOR);
+        UserAccount pendingAssistant = new UserAccount();
+        pendingAssistant.setRole(UserRole.RESEARCH_ASSISTANT);
+        pendingAssistant.setRegistrationStatus(RegistrationStatus.PENDING);
+        pendingAssistant.setActive(false);
+        when(users.findById(1L)).thenReturn(Optional.of(pendingAssistant));
+
+        var approved = authService.reviewResearchAssistantRegistration(supervisor, 1L, true);
+
+        assertTrue(approved.active());
+        assertEquals(RegistrationStatus.APPROVED, pendingAssistant.getRegistrationStatus());
+
+        pendingAssistant.setRegistrationStatus(RegistrationStatus.PENDING);
+        pendingAssistant.setActive(false);
+        var rejected = authService.reviewResearchAssistantRegistration(supervisor, 1L, false);
+
+        assertFalse(rejected.active());
+        assertEquals(RegistrationStatus.REJECTED, pendingAssistant.getRegistrationStatus());
     }
 
     @Test

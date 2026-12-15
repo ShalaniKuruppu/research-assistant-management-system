@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { ApiError, api } from './api.js'
 import { roleLabel, useAuth } from './auth.jsx'
 
 const SIDEBAR_KEY = 'rams.sidebarCollapsed'
@@ -12,6 +13,8 @@ export default function Shell({ children }) {
   const development = pathname.startsWith('/development-projects')
   const assistants = pathname.startsWith('/research-assistants')
   const profile = pathname.startsWith('/profile')
+  const [pendingApprovals, setPendingApprovals] = useState(null)
+  const [approvalCountError, setApprovalCountError] = useState(false)
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(SIDEBAR_KEY) === '1'
@@ -27,6 +30,39 @@ export default function Shell({ children }) {
       /* ignore */
     }
   }, [collapsed])
+
+  useEffect(() => {
+    if (!supervisor) return undefined
+
+    let cancelled = false
+    async function refreshPendingApprovals() {
+      try {
+        const requests = await api('/api/research-assistant-registrations')
+        if (!cancelled) {
+          setPendingApprovals(requests.length)
+          setApprovalCountError(false)
+        }
+      } catch (caught) {
+        if (!cancelled) {
+          setApprovalCountError(true)
+          if (!(caught instanceof ApiError)) {
+            console.error('Could not load pending research assistant approvals', caught)
+          }
+        }
+      }
+    }
+
+    refreshPendingApprovals()
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshPendingApprovals()
+    }, 30000)
+    window.addEventListener('focus', refreshPendingApprovals)
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', refreshPendingApprovals)
+    }
+  }, [supervisor])
 
   return (
     <div className={`shell${collapsed ? ' collapsed' : ''}`}>
@@ -67,6 +103,15 @@ export default function Shell({ children }) {
               title="Research Assistants"
             >
               {collapsed ? 'RA' : 'Research Assistants'}
+              {pendingApprovals > 0 || approvalCountError ? (
+                <span
+                  className="nav-badge"
+                  aria-label={approvalCountError ? 'Approval count unavailable' : `${pendingApprovals} pending approvals`}
+                  title={approvalCountError ? 'Approval count unavailable' : `${pendingApprovals} pending approvals`}
+                >
+                  {approvalCountError ? '!' : pendingApprovals}
+                </span>
+              ) : null}
             </Link>
           ) : null}
           <Link className={profile ? 'nav selected' : 'nav'} to="/profile" title="Profile">

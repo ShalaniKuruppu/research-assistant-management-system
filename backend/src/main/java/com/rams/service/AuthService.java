@@ -1,6 +1,7 @@
 package com.rams.service;
 
 import com.rams.config.SupervisorSetupProperties;
+import com.rams.domain.RegistrationStatus;
 import com.rams.domain.UserAccount;
 import com.rams.domain.UserRole;
 import com.rams.repository.UserRepository;
@@ -63,14 +64,26 @@ public class AuthService {
                 request.password(),
                 role,
                 null,
-                request.setupCode()
+                request.setupCode(),
+                role == UserRole.SUPERVISOR ? RegistrationStatus.APPROVED : RegistrationStatus.PENDING
         );
-        return new AuthResponse(jwtService.createToken(user), toResponse(user));
+        String token = user.getRegistrationStatus() == RegistrationStatus.APPROVED
+                ? jwtService.createToken(user)
+                : null;
+        return new AuthResponse(token, toResponse(user));
     }
 
     @Transactional
     public UserResponse createResearchAssistant(String name, String email, String password, String phone) {
-        UserAccount user = createAccount(name, email, password, UserRole.RESEARCH_ASSISTANT, phone, null);
+        UserAccount user = createAccount(
+                name,
+                email,
+                password,
+                UserRole.RESEARCH_ASSISTANT,
+                phone,
+                null,
+                RegistrationStatus.APPROVED
+        );
         return toResponse(user);
     }
 
@@ -80,7 +93,8 @@ public class AuthService {
             String password,
             UserRole role,
             String phone,
-            String setupCode
+            String setupCode,
+            RegistrationStatus registrationStatus
     ) {
         String normalizedEmail = normalizeEmail(email);
         String normalizedName = Text.required(name, 150, "Name");
@@ -101,15 +115,41 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setRole(role);
         user.setPhone(phone == null ? null : normalizePhone(phone));
-        user.setActive(true);
+        user.setRegistrationStatus(registrationStatus);
+        user.setActive(registrationStatus == RegistrationStatus.APPROVED);
         return users.save(user);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> pendingResearchAssistantRegistrations(UserAccount viewer) {
+        requireSupervisor(viewer);
+        return users.findByRoleAndRegistrationStatusOrderByCreatedAtAsc(
+                        UserRole.RESEARCH_ASSISTANT,
+                        RegistrationStatus.PENDING
+                ).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public UserResponse reviewResearchAssistantRegistration(UserAccount viewer, Long registrationId, boolean approve) {
+        requireSupervisor(viewer);
+        UserAccount registration = users.findById(registrationId)
+                .filter(user -> user.getRole() == UserRole.RESEARCH_ASSISTANT)
+                .orElseThrow(() -> ApiException.notFound("Registration request not found"));
+        if (registration.getRegistrationStatus() != RegistrationStatus.PENDING) {
+            throw ApiException.conflict("This registration request has already been reviewed");
+        }
+        registration.setRegistrationStatus(approve ? RegistrationStatus.APPROVED : RegistrationStatus.REJECTED);
+        registration.setActive(approve);
+        return toResponse(users.save(registration));
     }
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase();
         UserAccount user = users.findByEmail(email).orElse(null);
-        if (user == null || !user.isActive()
+        if (user == null || !user.isActive() || user.getRegistrationStatus() != RegistrationStatus.APPROVED
                 || (user.getRole() == UserRole.SUPERVISOR && !SupervisorIdentity.matches(user.getEmail()))) {
             passwordEncoder.matches(request.password(), dummyHash);
             throw ApiException.unauthorized("Invalid email or password");
@@ -174,6 +214,12 @@ public class AuthService {
                 .filter(user -> role != UserRole.SUPERVISOR || SupervisorIdentity.matches(user.getEmail()))
                 .map(this::toResponse)
                 .toList();
+    }
+
+    private static void requireSupervisor(UserAccount viewer) {
+        if (viewer.getRole() != UserRole.SUPERVISOR) {
+            throw ApiException.forbidden("Only a supervisor can review research assistant registrations");
+        }
     }
 
     private void verifySupervisorSetupCode(String submittedCode) {

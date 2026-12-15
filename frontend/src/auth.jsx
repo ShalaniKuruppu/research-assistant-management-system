@@ -35,8 +35,11 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: account,
     })
-    setToken(result.token)
-    setUser(result.user)
+    if (result.token) {
+      setToken(result.token)
+      setUser(result.user)
+    }
+    return result
   }
 
   function signOut() {

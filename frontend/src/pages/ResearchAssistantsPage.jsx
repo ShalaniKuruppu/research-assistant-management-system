@@ -81,7 +81,12 @@ export default function ResearchAssistantsPage() {
   const { user } = useAuth()
   const supervisor = user.role === 'SUPERVISOR'
   const [assistants, setAssistants] = useState([])
+  const [registrations, setRegistrations] = useState([])
+  const [loadingRegistrations, setLoadingRegistrations] = useState(true)
   const [error, setError] = useState('')
+  const [registrationError, setRegistrationError] = useState('')
+  const [reviewNotice, setReviewNotice] = useState('')
+  const [reviewingId, setReviewingId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [formError, setFormError] = useState('')
@@ -114,6 +119,54 @@ export default function ResearchAssistantsPage() {
       cancelled = true
     }
   }, [supervisor])
+
+  useEffect(() => {
+    if (!supervisor) return undefined
+    let cancelled = false
+    api('/api/research-assistant-registrations')
+      .then((data) => {
+        if (!cancelled) setRegistrations(data)
+      })
+      .catch((caught) => {
+        if (!cancelled) {
+          setRegistrationError(
+            caught instanceof ApiError ? caught.message : 'Could not load registration requests'
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRegistrations(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [supervisor])
+
+  async function reviewRegistration(registration, decision) {
+    setReviewingId(registration.id)
+    setRegistrationError('')
+    setReviewNotice('')
+    try {
+      await api(`/api/research-assistant-registrations/${registration.id}/${decision}`, {
+        method: 'POST',
+      })
+      setRegistrations((current) => current.filter((item) => item.id !== registration.id))
+      if (decision === 'approve') {
+        setAssistants(await loadAssistantDirectory())
+      }
+      setReviewNotice(
+        decision === 'approve'
+          ? `${registration.name} was approved and can now sign in.`
+          : `${registration.name}'s request was rejected.`
+      )
+    } catch (caught) {
+      setRegistrationError(
+        caught instanceof ApiError ? caught.message : 'Could not review the registration request'
+      )
+    } finally {
+      setReviewingId(null)
+    }
+  }
 
   function resetForm() {
     setName('')
@@ -181,7 +234,47 @@ export default function ResearchAssistantsPage() {
         ) : null}
       </div>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {registrationError ? <p className="form-error" role="alert">{registrationError}</p> : null}
       {formNotice ? <p className="form-note" role="status">{formNotice}</p> : null}
+      {reviewNotice ? <p className="form-note" role="status">{reviewNotice}</p> : null}
+      {supervisor ? (
+        <section className="stack">
+          <div className="page-head">
+            <h2>Registration requests</h2>
+            {registrations.length > 0 ? <span className="role">{registrations.length} pending</span> : null}
+          </div>
+          {loadingRegistrations ? <p className="status-line">Loading registration requests…</p> : null}
+          {!loadingRegistrations && registrations.length === 0 && !registrationError ? (
+            <p className="lede">No research assistant registrations are waiting for approval.</p>
+          ) : (
+            !loadingRegistrations && registrations.map((registration) => (
+              <article className="assistant-card registration-card" key={registration.id}>
+                <div>
+                  <h3>{registration.name}</h3>
+                  <p className="meta">{registration.email}</p>
+                </div>
+                <div className="actions">
+                  <button
+                    className="primary"
+                    type="button"
+                    disabled={reviewingId !== null}
+                    onClick={() => reviewRegistration(registration, 'approve')}
+                  >
+                    {reviewingId === registration.id ? 'Reviewing…' : 'Approve'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reviewingId !== null}
+                    onClick={() => reviewRegistration(registration, 'reject')}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+      ) : null}
       {supervisor && showForm ? (
         <form className="card form-card" onSubmit={onCreate}>
           <h2>New research assistant</h2>

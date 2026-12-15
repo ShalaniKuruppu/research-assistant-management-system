@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.nullValue;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -49,8 +50,11 @@ class RamsApiTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    private String supervisorToken;
+
     @BeforeEach
     void clearDatabase() {
+        supervisorToken = null;
         jdbcTemplate.execute("TRUNCATE TABLE users CASCADE");
     }
 
@@ -112,6 +116,70 @@ class RamsApiTest {
                                 {"name":"Chaman","email":"chaman@apiit.lk","password":"password123","role":"SUPERVISOR","setupCode":"test-supervisor-setup-code-123456789"}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void researchAssistantRegistrationRequiresSupervisorApproval() throws Exception {
+        register("Ada Supervisor", "ada@example.com", "SUPERVISOR");
+
+        MvcResult registration = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Grace Assistant","email":"grace@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").value(nullValue()))
+                .andExpect(jsonPath("$.user.active").value(false))
+                .andReturn();
+        long registrationId = userIdOf(registration);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"grace@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/research-assistant-registrations")
+                        .header("Authorization", "Bearer " + supervisorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(registrationId))
+                .andExpect(jsonPath("$[0].email").value("grace@example.com"));
+
+        mockMvc.perform(post("/api/research-assistant-registrations/{id}/approve", registrationId)
+                        .header("Authorization", "Bearer " + supervisorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"grace@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/research-assistant-registrations/{id}/approve", registrationId)
+                        .header("Authorization", "Bearer " + supervisorToken))
+                .andExpect(status().isConflict());
+
+        MvcResult rejectedRegistration = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Sam Applicant","email":"sam@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long rejectedId = userIdOf(rejectedRegistration);
+        mockMvc.perform(post("/api/research-assistant-registrations/{id}/reject", rejectedId)
+                        .header("Authorization", "Bearer " + supervisorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"sam@example.com","password":"password123"}
+                                """))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -539,13 +607,28 @@ class RamsApiTest {
         boolean supervisor = "SUPERVISOR".equals(role);
         String registrationEmail = supervisor ? "chaman@apiit.lk" : email;
         String setupCode = supervisor ? ",\"setupCode\":\"test-supervisor-setup-code-123456789\"" : "";
-        return mockMvc.perform(post("/api/auth/register")
+        MvcResult registration = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"%s","email":"%s","password":"password123"%s}
                                 """.formatted(name, registrationEmail, setupCode)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andReturn();
+        if (supervisor) {
+            supervisorToken = tokenOf(registration);
+            return registration;
+        }
+
+        long registrationId = userIdOf(registration);
+        mockMvc.perform(post("/api/research-assistant-registrations/{id}/approve", registrationId)
+                        .header("Authorization", "Bearer " + supervisorToken))
+                .andExpect(status().isOk());
+        return mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"password123"}
+                                """.formatted(email)))
+                .andExpect(status().isOk())
                 .andReturn();
     }
 

@@ -419,6 +419,7 @@ CREATE TABLE users (
     summary       TEXT,
     profile_image_url VARCHAR(1000),
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    registration_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED',
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT users_name_not_blank CHECK (length(btrim(name)) > 0),
@@ -427,6 +428,8 @@ CREATE TABLE users (
         email ~ '^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$'
     ),
     CONSTRAINT users_email_unique UNIQUE (email),
+    CONSTRAINT users_registration_status_valid
+        CHECK (registration_status IN ('PENDING', 'APPROVED', 'REJECTED')),
     -- Reject a raw password. bcrypt hashes are 60 characters; argon2 is longer.
     CONSTRAINT users_password_is_hash CHECK (char_length(password_hash) >= 50)
 );

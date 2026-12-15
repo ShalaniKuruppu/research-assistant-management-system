@@ -126,13 +126,13 @@ only the owning assistant can create or update them.
 | Path | Who | What |
 |---|---|---|
 | `/sign-in` | Guest | Sign in with email and password. |
-| `/register` | Guest | Create an account. The approved supervisor email is assigned the supervisor role automatically and requires the one-time setup code; all other signups are research assistants. Password is 8 to 72 characters. |
+| `/register` | Guest | Create an account. The approved supervisor email is assigned the supervisor role automatically and requires the one-time setup code; other research assistant signups wait for supervisor approval before they can sign in. Password is 8 to 72 characters. |
 | `/` | Signed in | Dashboard. |
 | `/projects` | Signed in | Projects the caller can see. |
 | `/projects/new` | Research assistant | Create a project under a chosen supervisor. |
 | `/projects/:id` | Owner or assigned assistant | Project workspace (tasks, reports, plan, paper link, reimbursements, assistants). |
 | `/development-projects` | Signed in | Standalone development activities. Assistants create and update their own; supervisors browse. |
-| `/research-assistants` | Supervisor | Assistant directory with summary, contact, photo, and allocated projects. |
+| `/research-assistants` | Supervisor | Pending registration requests with approve/reject actions, plus the active assistant directory. A navigation badge shows the pending request count. |
 | `/profile` | Signed in | Update email, contact number, summary, and profile picture. |
 
 The supervisor workspace creates tasks, reads progress, and reviews submitted weekly reports and reimbursement claims. The assistant who created a project can add other research assistants to it. The assistant workspace updates assigned tasks, saves and submits a weekly report, manages reimbursements, and reads the supervisor's feedback. A dashboard item opens the matching task, report, or claim on that project.
@@ -264,7 +264,7 @@ mvn test
 
 | Method | Path | Who |
 |---|---|---|
-| POST | `/api/auth/register` | Public. Body: `name`, `email`, `password` (8 to 72 characters), and optional `setupCode`. The server assigns the supervisor role only to `chaman@apiit.lk`, which requires the configured setup code; all other email addresses are registered as research assistants. |
+| POST | `/api/auth/register` | Public. Body: `name`, `email`, `password` (8 to 72 characters), and optional `setupCode`. The server assigns the supervisor role only to `chaman@apiit.lk`, which requires the configured setup code; other research assistant registrations remain inactive until approved by the supervisor. |
 | POST | `/api/auth/login` | Public. Body: `email`, `password`. |
 | GET | `/api/health` | Public. |
 | GET | `/api/me` | Signed in. |
@@ -275,6 +275,9 @@ mvn test
 | GET | `/api/users?role=SUPERVISOR` | Research assistant. Active supervisors, for project creation. |
 | GET | `/api/research-assistants` | Supervisor. Directory profiles with allocated projects. |
 | POST | `/api/research-assistants` | Supervisor. Create a research assistant account. |
+| GET | `/api/research-assistant-registrations` | Supervisor. List pending self-registration requests. |
+| POST | `/api/research-assistant-registrations/{id}/approve` | Supervisor. Approve a pending request and activate the account. |
+| POST | `/api/research-assistant-registrations/{id}/reject` | Supervisor. Reject a pending request. |
 | POST | `/api/projects` | Research assistant. Body includes `supervisorId`. Creator is auto-assigned. |
 | GET | `/api/projects` | Supervisor sees owned projects. An assistant sees assigned projects. |
 | GET | `/api/projects/{id}` | Owner or assigned assistant. |
