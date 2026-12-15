@@ -40,7 +40,7 @@ rams:
     setup-code: ${SUPERVISOR_SETUP_CODE:K9v#R2m!X7p@L4q$T8z&N3w*B6c^H1y%P5}
 
   jwt:
-    secret: ${JWT_SECRET:local-dev-only-change-this-secret-to-32-bytes-or-more}
+    secret: ${JWT_SECRET:K9vR2xP7mQ4zT8nL5wY1cF6hJ3sB0aD9eX2uG7kM}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:720}
 
   uploads:
